@@ -1,61 +1,51 @@
-"""
-Category taxonomy for the 100 conditions in dataset.py.
+"""Maps each of the 100 dataset conditions (by id) to a broad body-system
+category. Categories drive which yoga plan, articles and explanation themes
+are shown on the recommendation page."""
 
-The dataset itself has no "body system" field, but the dashboards (pie charts of
-what a user searches for), the article feed and the yoga sequences all need one.
-Rather than guess from keywords at run time, every condition id is mapped here
-explicitly so the grouping is predictable and easy to edit.
-"""
-
-CATEGORIES = {
-    "digestive":  "Digestive Health",
-    "liver":      "Liver & Detox",
-    "respiratory": "Respiratory Health",
-    "metabolic":  "Metabolism & Weight",
-    "heart":      "Heart & Circulation",
-    "joints":     "Joints, Bones & Muscles",
-    "mind":       "Mind, Sleep & Stress",
-    "neuro":      "Head & Nervous System",
-    "skin":       "Skin Care",
-    "hair":       "Hair Care",
-    "urinary":    "Urinary & Kidney",
-    "womens":     "Women's Health",
-    "mens":       "Men's Health",
-    "ent":        "Eyes, Ears, Throat & Mouth",
-    "immunity":   "Immunity & Fever",
+CATEGORY_LABELS = {
+    "digestive": "Digestive health",
+    "respiratory": "Respiratory health",
+    "metabolic": "Metabolic & endocrine health",
+    "cardiac": "Heart & circulation",
+    "musculoskeletal": "Joints, bones & muscles",
+    "mental": "Mind, sleep & nervous system",
+    "skin_hair": "Skin & hair",
+    "urogenital": "Urinary & reproductive health",
+    "ent_eye_oral": "Eyes, ears, throat & mouth",
+    "immunity": "Immunity, fever & general vitality",
 }
 
-_RANGES = {
-    "digestive":  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 98],
-    "liver":      [11, 12],
-    "respiratory": [16, 17, 18, 19, 20, 21, 23, 24, 88, 95, 99],
-    "metabolic":  [25, 26, 27, 28, 29, 30, 93],
-    "heart":      [35, 36, 37, 38, 39, 40],
-    "joints":     [31, 34, 41, 42, 43, 44, 45, 46, 47, 48, 49, 96, 100],
-    "mind":       [50, 51, 52, 57],
-    "neuro":      [53, 54, 55, 56, 58, 59, 97],
-    "skin":       [60, 61, 62, 63, 64, 65, 69, 89],
-    "hair":       [66, 67, 68],
-    "urinary":    [70, 71, 79, 94],
-    "womens":     [32, 72, 73, 74, 77],
-    "mens":       [75, 76, 78],
-    "ent":        [22, 80, 81, 82, 83, 84],
-    "immunity":   [33, 85, 86, 87, 90, 91, 92],
+_RANGES = [
+    (range(1, 16), "digestive"), (range(16, 25), "respiratory"),
+    (range(25, 32), "metabolic"), (range(35, 41), "cardiac"),
+    (range(41, 50), "musculoskeletal"), (range(50, 60), "mental"),
+    (range(60, 70), "skin_hair"), (range(70, 80), "urogenital"),
+    (range(80, 85), "ent_eye_oral"),
+]
+_OVERRIDES = {
+    32: "urogenital",   # PCOS
+    33: "immunity",     # Low immunity
+    34: "metabolic",    # Vitamin D deficiency
+    85: "immunity", 86: "immunity", 87: "immunity",
+    88: "respiratory",  # sleep apnea
+    89: "immunity", 90: "immunity", 91: "immunity", 92: "immunity",
+    93: "cardiac", 94: "urogenital", 95: "respiratory",
+    96: "musculoskeletal", 97: "metabolic", 98: "digestive",
+    99: "respiratory", 100: "musculoskeletal",
 }
 
-CATEGORY_BY_ID = {cid: slug for slug, ids in _RANGES.items() for cid in ids}
+
+def category_for_id(cid: int) -> str:
+    if cid in _OVERRIDES:
+        return _OVERRIDES[cid]
+    for rng, cat in _RANGES:
+        if cid in rng:
+            return cat
+    return "immunity"
 
 
-def category_of(entry):
-    """Slug for a dataset entry (falls back to 'immunity' = general wellness)."""
-    return CATEGORY_BY_ID.get(entry.get("id"), "immunity")
-
-
-def split_doshas(dosha_text):
-    """'Pitta-Kapha' / 'Vata-Rakta' / 'Tridosha (all three)' -> ['Pitta','Kapha'] etc.
-    Only the three real doshas are returned (used for dosha pie charts)."""
-    t = (dosha_text or "").lower()
-    if "tridosha" in t:
-        return ["Vata", "Pitta", "Kapha"]
-    found = [d for d in ("Vata", "Pitta", "Kapha") if d.lower() in t]
-    return found or ["Vata"]
+def short_condition_name(name: str) -> str:
+    """'Indigestion (Ajirna)' -> 'Indigestion'; drops '- supportive care' tails."""
+    import re
+    name = re.split(r"\s+-\s+", name)[0]
+    return re.sub(r"\s*\(.*?\)\s*", " ", name).strip()
